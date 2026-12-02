@@ -7,7 +7,15 @@ from groq import Groq
 from dotenv import load_dotenv
 
 # Load environment variables (e.g., GROQ_API_KEY)
-load_dotenv()
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+ENV_PATH = os.path.join(BASE_DIR, ".env")
+
+load_dotenv(ENV_PATH)
+
+api_key = os.getenv("GROQ_API_KEY")
+
+if not api_key:
+    raise ValueError("GROQ_API_KEY not found in backend/.env")
 
 class RAGPipeline:
     def __init__(self, data_path: str = "sample_data/startups.json"):
@@ -17,7 +25,7 @@ class RAGPipeline:
         self.tfidf_matrix = None
         
         # Initialize Groq client
-        self.groq_client = Groq(api_key=os.environ.get("GROQ_API_KEY", "your-groq-key"))
+        self.groq_client = Groq(api_key=api_key)
         
         self.load_data()
         self.build_index()
@@ -125,7 +133,7 @@ Your response MUST be a raw JSON object matching EXACTLY this structure (do not 
                         "content": prompt,
                     }
                 ],
-                model="llama-3.1-8b-instant",
+                model="openai/gpt-oss-20b",
                 temperature=0.5,
                 max_tokens=1800,
                 response_format={"type": "json_object"}
@@ -134,7 +142,9 @@ Your response MUST be a raw JSON object matching EXACTLY this structure (do not 
             raw_response = chat_completion.choices[0].message.content.strip()
             evaluation_data = json.loads(raw_response)
         except Exception as e:
-            print(f"Groq API Error: {e}")
+            import traceback
+            print("Groq API Error:", repr(e))
+            traceback.print_exc()
             # Return a fallback empty structure if it fails
             evaluation_data = {
                 "executive_verdict": {"decision": "Error", "justification": "Could not generate final verdict using Groq. Please check your API key and connection.", "score": 0, "investor_insight": "None"},
